@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍕 Pizza Tap — Зарабатывай монеты</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 10px;
+        }
+        
+        .game-container {
+            width: 100%;
+            max-width: 400px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 40px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,215,0,0.3);
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            background: #f8f0e5;
+            padding: 15px;
+            border-radius: 30px;
+        }
+        
+        .pizza-area {
+            background: #ffd700;
+            border-radius: 50%;
+            width: 250px;
+            height: 250px;
+            margin: 0 auto 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+            border: 5px solid #fff;
+        }
+        
+        .pizza-area:active {
+            transform: scale(0.95);
+        }
+        
+        .pizza-emoji {
+            font-size: 100px;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.3));
+        }
+        
+        .ingredients {
+            font-size: 40px;
+            margin-top: 10px;
+        }
+        
+        .energy-bar {
+            height: 25px;
+            background: #ddd;
+            border-radius: 15px;
+            margin: 15px 0;
+            overflow: hidden;
+            border: 2px solid #fff;
+        }
+        
+        .energy-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff6b6b, #ff8e8e);
+            border-radius: 15px;
+            transition: width 0.3s;
+        }
+        
+        .shop {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .shop-item {
+            background: #fff3e0;
+            padding: 15px 10px;
+            border-radius: 20px;
+            text-align: center;
+            font-size: 14px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        
+        .shop-item:active {
+            transform: scale(0.95);
+        }
+        
+        .shop-item.donate-item {
+            background: linear-gradient(135deg, #ffeaa5, #ffd700);
+            border: 2px solid #ffa500;
+        }
+        
+        .item-price {
+            font-weight: bold;
+            color: #ff6b6b;
+            margin-top: 8px;
+            font-size: 16px;
+        }
+        
+        .donate-item .item-price {
+            color: #8b4513;
+        }
+        
+        .promo-section {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .promo-section input {
+            flex: 1;
+            padding: 15px;
+            border: 3px solid #ffd700;
+            border-radius: 30px;
+            outline: none;
+            font-size: 16px;
+        }
+        
+        .promo-section button {
+            padding: 15px 25px;
+            background: #ffd700;
+            border: none;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+        
+        .level-info {
+            text-align: center;
+            margin: 15px 0;
+            padding: 15px;
+            background: linear-gradient(135deg, #ffe4b5, #ffcba4);
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-weight: bold;
+            z-index: 1000;
+            animation: slideUp 0.3s;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        
+        .tap-effect {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            pointer-events: none;
+            animation: tapFade 0.5s forwards;
+        }
+        
+        @keyframes tapFade {
+            from { transform: scale(1); opacity: 0.8; }
+            to { transform: scale(3); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="stats">
+            <span>🍕 <span id="coinCount">0</span></span>
+            <span>⚡ <span id="energyCount">100</span>/<span id="maxEnergy">100</span></span>
+            <span>⭐ Ур. <span id="level">1</span></span>
+        </div>
+        
+        <div class="pizza-area" id="pizzaClick">
+            <div class="pizza-emoji">🍕</div>
+            <div class="ingredients" id="currentTopping">🧀</div>
+        </div>
+        
+        <div class="energy-bar">
+            <div class="energy-fill" id="energyBar" style="width: 100%"></div>
+        </div>
+        
+        <div class="level-info" id="levelInfo">
+            🍕 Новичок: 0/1000 до след. уровня
+        </div>
+        
+        <div class="shop">
+            <div class="shop-item" onclick="buyItem('cheese', 100)">
+                🧀 Сыр
+                <div class="item-price">100 🍕</div>
+            </div>
+            <div class="shop-item" onclick="buyItem('pepperoni', 250)">
+                🥓 Пепперони
+                <div class="item-price">250 🍕</div>
+            </div>
+            <div class="shop-item" onclick="buyItem('energy_max', 300)">
+                ⚡ +50 энергии
+                <div class="item-price">300 🍕</div>
+            </div>
+            <div class="shop-item" onclick="buyItem('double', 500)">
+                🚀 x2 клик
+                <div class="item-price">500 🍕</div>
+            </div>
+        </div>
+        
+        <div class="shop">
+            <div class="shop-item donate-item" onclick="buyDonate('gold', 30)">
+                ✨ Золотая пицца
+                <div class="item-price">⭐ 30 Stars</div>
+            </div>
+            <div class="shop-item donate-item" onclick="buyDonate('infinite', 50)">
+                ♾️ 1 час без энергии
+                <div class="item-price">⭐ 50 Stars</div>
+            </div>
+            <div class="shop-item donate-item" onclick="buyDonate('neon', 75)">
+                🌈 Неоновая пепперони
+                <div class="item-price">⭐ 75 Stars</div>
+            </div>
+            <div class="shop-item donate-item" onclick="buyDonate('legend', 100)">
+                👑 Легендарный статус
+                <div class="item-price">⭐ 100 Stars</div>
+            </div>
+        </div>
+        
+        <div class="promo-section">
+            <input type="text" id="promoCode" placeholder="🎁 Введи промокод">
+            <button onclick="applyPromo()">🔥</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // Telegram Mini App инициализация
+        // ============================================
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+        
+        // ============================================
+        // Состояние игры
+        // ============================================
+        let gameState = {
+            coins: 0,
+            level: 1,
+            levelNames: ['🍕 Новичок', '👨‍🍳 Тестомес', '🍕 Пиццайоло', '👑 Шеф-повар', '🌟 Легенда пиццы'],
+            expToNextLevel: 1000,
+            energy: 100,
+            maxEnergy: 100,
+            toppings: {
+                base: '🍕',
+                cheese: false,
+                pepperoni: false,
+                gold: false,
+                neon: false,
+                legendary: false
+            },
+            clickPower: 1,
+            doubleActive: false,
+            infiniteActive: false,
+            infiniteEndTime: 0
+        };
+        
+        // ============================================
+        // Инициализация
+        // ============================================
+        function initGame() {
+            loadProgress();
+            updateUI();
+            startHueAnimation();
+            startEnergyRecovery();
+            setupTapEffects();
+        }
+        
+        // ============================================
+        // Обновление интерфейса
+        // ============================================
+        function updateUI() {
+            document.getElementById('coinCount').textContent = Math.floor(gameState.coins);
+            document.getElementById('energyCount').textContent = Math.floor(gameState.energy);
+            document.getElementById('maxEnergy').textContent = gameState.maxEnergy;
+            document.getElementById('level').textContent = gameState.level;
+            
+            // Энергия
+            const energyPercent = (gameState.energy / gameState.maxEnergy) * 100;
+            document.getElementById('energyBar').style.width = energyPercent + '%';
+            
+            // Информация об уровне
+            let nextLevelExp = gameState.level * 1000;
+            let levelName = gameState.levelNames[Math.min(gameState.level - 1, gameState.levelNames.length - 1)];
+            document.getElementById('levelInfo').textContent = 
+                `${levelName}: ${Math.floor(gameState.coins)}/${nextLevelExp} до след. уровня`;
+            
+            // Топпинги
+            let toppings = [];
+            if (gameState.toppings.cheese) toppings.push('🧀');
+            if (gameState.toppings.pepperoni) toppings.push('🥓');
+            if (gameState.toppings.gold) toppings.push('✨');
+            if (gameState.toppings.neon) toppings.push('🌈');
+            if (gameState.toppings.legendary) toppings.push('👑');
+            
+            document.getElementById('currentTopping').textContent = toppings.join(' ') || '🍕';
+        }
+        
+        // ============================================
+        // Клик по пицце
+        // ============================================
+        document.getElementById('pizzaClick').addEventListener('click', function(e) {
+            // Проверка бесконечной энергии
+            let canClick = gameState.infiniteActive ? 
+                (Date.now() < gameState.infiniteEndTime) : 
+                (gameState.energy > 0);
+            
+            if (!canClick) {
+                if (!gameState.infiniteActive && gameState.energy <= 0) {
+                    showToast('⚡ Кончилась энергия! Купи в магазине или жди');
+                }
+                return;
+            }
+            
+            // Начисление монет
+            let earned = gameState.clickPower;
+            if (gameState.doubleActive) earned *= 2;
+            
+            gameState.coins += earned;
+            
+            // Трата энергии (если не бесконечный режим)
+            if (!gameState.infiniteActive || Date.now() >= gameState.infiniteEndTime) {
+                gameState.energy = Math.max(0, gameState.energy - 1);
+            }
+            
+            // Проверка повышения уровня
+            let nextLevelExp = gameState.level * 1000;
+            if (gameState.coins >= nextLevelExp) {
+                gameState.level++;
+                gameState.clickPower += 0.5;
+                gameState.maxEnergy += 20;
+                gameState.energy = gameState.maxEnergy;
+                showToast(`🎉 УРОВЕНЬ ${gameState.level}!`);
+            }
+            
+            // Эффект тапа
+            createTapEffect(e);
+            
+            updateUI();
+            saveProgress();
+        });
+        
+        // ============================================
+        // Покупка за монеты
+        // ============================================
+        function buyItem(item, cost) {
+            if (gameState.coins < cost) {
+                showToast('😢 Не хватает монет!');
+                return;
+            }
+            
+            gameState.coins -= cost;
+            
+            switch(item) {
+                case 'cheese':
+                    gameState.toppings.cheese = true;
+                    gameState.clickPower += 0.5;
+                    showToast('🧀 Сырный бортик активирован!');
+                    break;
+                case 'pepperoni':
+                    gameState.toppings.pepperoni = true;
+                    gameState.clickPower += 1;
+                    showToast('🥓 Пепперони теперь с тобой!');
+                    break;
+                case 'energy_max':
+                    gameState.maxEnergy += 50;
+                    gameState.energy = gameState.maxEnergy;
+                    showToast('⚡ Максимум энергии увеличен!');
+                    break;
+                case 'double':
+                    gameState.doubleActive = true;
+                    gameState.clickPower *= 2;
+                    showToast('🚀 x2 навсегда!');
+                    break;
+            }
+            
+            updateUI();
+            saveProgress();
+        }
+        
+        // ============================================
+        // Покупка за Stars (реальные деньги)
+        // ============================================
+        function buyDonate(item, starsCost) {
+            if (!tg.initDataUnsafe?.user?.id) {
+                showToast('⚠️ Запусти игру через Telegram бота');
+                return;
+            }
+            
+            // Показываем окно оплаты Telegram Stars
+            tg.openInvoice({
+                slug: getProductSlug(item),
+                callback: function(result) {
+                    if (result === 'paid') {
+                        // Платеж успешен
+                        switch(item) {
+                            case 'gold':
+                                gameState.toppings.gold = true;
+                                gameState.clickPower += 3;
+                                showToast('✨ Золотая пицца сияет!');
+                                break;
+                            case 'infinite':
+                                gameState.infiniteActive = true;
+                                gameState.infiniteEndTime = Date.now() + 3600000; // 1 час
+                                showToast('♾️ 1 час без энергии!');
+                                break;
+                            case 'neon':
+                                gameState.toppings.neon = true;
+                                gameState.clickPower += 5;
+                                startNeonAnimation();
+                                showToast('🌈 Неоновая пепперони!');
+                                break;
+                            case 'legend':
+                                gameState.toppings.legendary = true;
+                                gameState.clickPower += 10;
+                                gameState.levelNames[gameState.level - 1] = '👑 ЛЕГЕНДА';
+                                showToast('👑 Ты легенда!');
+                                break;
+                        }
+                        updateUI();
+                        saveProgress();
+                    } else {
+                        showToast('❌ Платеж отменен');
+                    }
+                }
+            });
+        }
+        
+        // ============================================
+        // Промокоды
+        // ============================================
+        const promoCodes = {
+            'PIZZA100': (gs) => { gs.coins += 100; showToast('+100 монет!'); },
+            'ENERGY50': (gs) => { gs.energy = Math.min(gs.energy + 50, gs.maxEnergy); showToast('+50 энергии!'); },
+            'DOUBLE24': (gs) => { 
+                gs.doubleActive = true; 
+                gs.clickPower *= 2; 
+                showToast('🚀 x2 активирован!'); 
+            },
+            'GOLD2026': (gs) => { 
+                gs.toppings.gold = true; 
+                gs.clickPower += 3; 
+                showToast('✨ Золотая пицца!'); 
+            },
+            'PIZZATOP': (gs) => { 
+                gs.coins += 1000; 
+                gs.energy = gs.maxEnergy; 
+                showToast('🔥 ТОП ПРОМО! +1000 монет'); 
+            }
+        };
+        
+        function applyPromo() {
+            let code = document.getElementById('promoCode').value.trim().toUpperCase();
+            if (promoCodes[code]) {
+                promoCodes[code](gameState);
+                updateUI();
+                saveProgress();
+                document.getElementById('promoCode').value = '';
+            } else {
+                showToast('❌ Неверный промокод');
+            }
+        }
+        
+        // ============================================
+        // Эффекты
+        // ============================================
+        function createTapEffect(e) {
+            let rect = e.target.getBoundingClientRect();
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+            
+            let effect = document.createElement('div');
+            effect.className = 'tap-effect';
+            effect.style.left = x - 25 + 'px';
+            effect.style.top = y - 25 + 'px';
+            
+            document.querySelector('.pizza-area').appendChild(effect);
+            setTimeout(() => effect.remove(), 500);
+        }
+        
+        function showToast(text) {
+            let toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = text;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2000);
+        }
+        
+        // ============================================
+        // Перелив цвета (тот самый 🔥)
+        // ============================================
+        function startHueAnimation() {
+            let hue = 0;
+            setInterval(() => {
+                hue = (hue + 2) % 360;
+                document.querySelector('.pizza-area').style.backgroundColor = `hsl(${hue}, 80%, 70%)`;
+            }, 50);
+        }
+        
+        function startNeonAnimation() {
+            setInterval(() => {
+                document.querySelector('.ingredients').style.textShadow = 
+                    `0 0 10px ${['#ff00ff', '#00ffff', '#ffff00', '#ff0000'][Math.floor(Math.random() * 4)]}`;
+            }, 200);
+        }
+        
+        // ============================================
+        // Восстановление энергии
+        // ============================================
+        function startEnergyRecovery() {
+            setInterval(() => {
+                if (gameState.energy < gameState.maxEnergy) {
+                    if (gameState.infiniteActive && Date.now() < gameState.infiniteEndTime) {
+                        // В бесконечном режиме энергия не тратится
+                    } else {
+                        gameState.energy = Math.min(gameState.energy + 1, gameState.maxEnergy);
+                        updateUI();
+                    }
+                }
+            }, 3000); // +1 энергии каждые 3 секунды
+        }
+        
+        // ============================================
+        // Сохранение и загрузка
+        // ============================================
+        function saveProgress() {
+            if (tg.initDataUnsafe?.user?.id) {
+                // Сохраняем на сервер (заглушка)
+                localStorage.setItem('pizzaGame', JSON.stringify(gameState));
+            } else {
+                localStorage.setItem('pizzaGame', JSON.stringify(gameState));
+            }
+        }
+        
+        function loadProgress() {
+            let saved = localStorage.getItem('pizzaGame');
+            if (saved) {
+                try {
+                    let loaded = JSON.parse(saved);
+                    gameState = {...gameState, ...loaded};
+                } catch(e) {}
+            }
+        }
+        
+        // ============================================
+        // Получение slug товара из @donate
+        // ============================================
+        function getProductSlug(item) {
+            const slugs = {
+                'gold': 'pizza_gold_30stars',
+                'infinite': 'pizza_infinite_50stars',
+                'neon': 'pizza_neon_75stars',
+                'legend': 'pizza_legend_100stars'
+            };
+            return slugs[item] || 'test_product';
+        }
+        
+        // ============================================
+        // Старт
+        // ============================================
+        initGame();
+    </script>
+</body>
+</html>
